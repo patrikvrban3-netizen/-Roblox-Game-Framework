@@ -1,0 +1,562 @@
+<?xml version='1.0' encoding='utf-8'?>
+<roblox version="4" xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <External>null</External>
+  <External>nil</External>
+  <Item class="Workspace" referent="RBX00000001">
+    <Properties>
+      <string name="Name">Workspace</string>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX00000002">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX00000003">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="RBX00000008">
+        <Properties>
+          <string name="Name">SnackClient</string>
+          <ProtectedString name="Source">local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local UIS=game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
+local player=Players.LocalPlayer
+local C=require(RS:WaitForChild("SnackConfig"))
+local net=RS:WaitForChild("SnackNet")
+local action=net:WaitForChild("Action")
+local state=net:WaitForChild("State")
+local notice=net:WaitForChild("Notice")
+local palette={navy=Color3.fromRGB(28,38,61),panel=Color3.fromRGB(39,53,77),light=Color3.fromRGB(249,250,255),muted=Color3.fromRGB(174,199,217),mint=Color3.fromRGB(95,226,180),yellow=Color3.fromRGB(255,208,92),blue=Color3.fromRGB(96,173,252),pink=Color3.fromRGB(250,137,175)}
+local gui=Instance.new("ScreenGui");gui.Name="SnackSignalUI";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false;gui.Parent=player:WaitForChild("PlayerGui")
+local function frame(parent,name,pos,size,color)
+ local f=Instance.new("Frame");f.Name=name;f.Position=pos;f.Size=size;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Parent=parent;return f
+end
+local function round(obj,r)
+ local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r or 14);c.Parent=obj
+end
+local function text(parent,content,pos,size,color,sz)
+ local a=Instance.new("TextLabel");a.BackgroundTransparency=1;a.Position=pos;a.Size=size;a.Text=content;a.TextColor3=color or palette.light;a.TextSize=sz or 18;a.Font=Enum.Font.GothamBold;a.TextXAlignment=Enum.TextXAlignment.Left;a.Parent=parent;return a
+end
+local function btn(parent,content,pos,size,color,callback)
+ local b=Instance.new("TextButton");b.Position=pos;b.Size=size;b.Text=content;b.Font=Enum.Font.GothamBold;b.TextSize=17;b.TextColor3=palette.navy;b.BackgroundColor3=color;b.BorderSizePixel=0;b.AutoButtonColor=true;b.Parent=parent;round(b,12)
+ b.Activated:Connect(callback);return b
+end
+local function fmt(n)
+ if n&gt;=1e9 then return string.format("%.2fB",n/1e9) elseif n&gt;=1e6 then return string.format("%.2fM",n/1e6) elseif n&gt;=1000 then return string.format("%.1fK",n/1000) else return tostring(math.floor(n)) end
+end
+local d={coins=0,power=0,tier=1,pets={},quest=1,progress=0,zone=0,income=0,prestige=0}
+local root=frame(gui,"HUD",UDim2.fromScale(0,0),UDim2.fromScale(1,1),palette.navy);root.BackgroundTransparency=1
+local stats=frame(root,"Stats",UDim2.new(.5,0,0,12),UDim2.fromOffset(520,78),palette.navy);stats.AnchorPoint=Vector2.new(.5,0);round(stats,17)
+local scale=Instance.new("UIScale");scale.Parent=stats
+local name=text(stats,"SNACK SIGNAL",UDim2.fromOffset(16,6),UDim2.fromOffset(230,24),palette.mint,18)
+local coins=text(stats,"COINS  0",UDim2.fromOffset(16,33),UDim2.fromOffset(155,24),palette.yellow,17)
+local signal=text(stats,"SIGNAL  0",UDim2.fromOffset(185,33),UDim2.fromOffset(155,24),palette.blue,17)
+local inc=text(stats,"+0 / sec",UDim2.fromOffset(350,33),UDim2.fromOffset(155,24),palette.mint,17)
+local track=frame(stats,"Progress",UDim2.fromOffset(16,65),UDim2.fromOffset(488,5),palette.panel);round(track,4)
+local fill=frame(track,"Fill",UDim2.fromScale(0,0),UDim2.fromScale(0,1),palette.mint);round(fill,4)
+local nextLabel=text(stats,"",UDim2.fromOffset(240,7),UDim2.fromOffset(264,24),palette.muted,13);nextLabel.TextXAlignment=Enum.TextXAlignment.Right
+local nav=frame(root,"Navigation",UDim2.new(0,12,.5,0),UDim2.fromOffset(122,238),palette.navy);nav.AnchorPoint=Vector2.new(0,.5);round(nav,15)
+local navScale=Instance.new("UIScale");navScale.Parent=nav
+local panel=frame(root,"Menu",UDim2.new(.5,0,.49,0),UDim2.new(.88,0,.68,0),palette.navy);panel.AnchorPoint=Vector2.new(.5,.5);round(panel,19);panel.Visible=false
+local limit=Instance.new("UISizeConstraint");limit.MaxSize=Vector2.new(620,520);limit.MinSize=Vector2.new(240,230);limit.Parent=panel
+local panelTitle=text(panel,"",UDim2.fromOffset(18,9),UDim2.new(1,-80,0,42),palette.light,25)
+local close=btn(panel,"X",UDim2.new(1,-52,0,12),UDim2.fromOffset(40,36),palette.pink,function() panel.Visible=false end)
+local scroll=Instance.new("ScrollingFrame");scroll.Name="Items";scroll.Size=UDim2.new(1,-24,1,-65);scroll.Position=UDim2.fromOffset(12,56);scroll.BackgroundTransparency=1;scroll.BorderSizePixel=0;scroll.ScrollBarThickness=6;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.fromOffset(0,0);scroll.Parent=panel
+local layout=Instance.new("UIListLayout");layout.Padding=UDim.new(0,8);layout.SortOrder=Enum.SortOrder.LayoutOrder;layout.Parent=scroll
+local active=nil
+local function row(title,sub,color,button,callback)
+ local f=frame(scroll,title,UDim2.new(),UDim2.new(1,-8,0,75),palette.panel);round(f,12);f.LayoutOrder=#scroll:GetChildren()
+ local marker=frame(f,"Accent",UDim2.fromOffset(0,0),UDim2.fromOffset(6,75),color);round(marker,4)
+ local width=button and -126 or -25
+ local a=text(f,title,UDim2.fromOffset(16,8),UDim2.new(1,width,0,26),color,17);a.TextTruncate=Enum.TextTruncate.AtEnd
+ local b=text(f,sub,UDim2.fromOffset(16,35),UDim2.new(1,width,0,30),palette.muted,13);b.TextWrapped=true;b.TextYAlignment=Enum.TextYAlignment.Top
+ if button then local x=btn(f,button,UDim2.new(1,-104,.5,-19),UDim2.fromOffset(94,38),color,callback);x.TextSize=13 end
+ return f
+end
+local function render()
+ if not active or not panel.Visible then return end
+ local y=scroll.CanvasPosition
+ for _,v in ipairs(scroll:GetChildren()) do if v~=layout then v:Destroy() end end
+ if active=="map" then
+  panelTitle.Text="Habitat map"
+  row("Signal HQ","Training lab, starter gift and personal habitats",palette.mint,"GO",function() action:FireServer("travel",0);panel.Visible=false end)
+  for i,z in ipairs(C.Zones) do
+   local zoneIndex=i
+   local unlocked=d.power&gt;=z.need
+   row(z.name,(unlocked and "Unlocked" or "Requires "..z.need.." signal").."  •  4 critters",z.accent,unlocked and "GO" or "LOCKED",function() action:FireServer("travel",zoneIndex);if unlocked then panel.Visible=false end end)
+  end
+ elseif active=="shop" then
+  panelTitle.Text="Scanner workshop"
+  local u=C.Upgrades[d.tier];row(u.name,"Active • +"..u.gain.." signal / tap • "..u.radius.." stud reach",palette.mint)
+  local up=C.Upgrades[d.tier+1]
+  if up then row(up.name,"+"..up.gain.." signal / tap • "..up.radius.." stud reach",palette.yellow,fmt(up.cost).." coins",function() action:FireServer("upgrade") end) else row("Maximum level","Your scanner is fully upgraded.",palette.mint) end
+  row("Starter gift","One-time 100 coin boost",palette.blue,d.gift and "CLAIMED" or "CLAIM",function() action:FireServer("gift") end)
+  row("Prestige "..(d.prestige or 0),"6K signal + 100K coins. Reset scanner and coins; keep pets and gain +25% signal/income.",palette.pink,"PRESTIGE",function()
+   if active=="confirm" then return end;active="confirm";render()
+  end)
+ elseif active=="confirm" then
+  panelTitle.Text="Confirm prestige"
+  row("Start again with a boost","Signal, coins and scanner reset. Critters and mission progress stay.",palette.pink,"CONFIRM",function() action:FireServer("prestige");active="shop";render() end)
+  row("Keep current progress","Return to workshop",palette.mint,"CANCEL",function() active="shop";render() end)
+ elseif active=="index" then
+  local found=0;for _,p in ipairs(C.Pets) do if (d.pets[p.id] or 0)&gt;0 then found+=1 end end
+  panelTitle.Text="Critter collection  "..found.."/"..#C.Pets
+  row("Habitat income","Your 8 highest earning critters work automatically. Duplicates count.",palette.mint)
+  for _,p in ipairs(C.Pets) do
+   local count=d.pets[p.id] or 0
+   row(count&gt;0 and p.name.."  x"..count or "Undiscovered critter",C.Zones[p.zone].name.." • "..p.rarity.." • +"..p.income.." coins/s",C.Rarity[p.rarity])
+  end
+ elseif active=="quest" then
+  panelTitle.Text="Rescue missions"
+  local q=C.Quests[d.quest]
+  if q then
+   local v=q.kind=="power" and d.power or d.progress
+   row(q.label,fmt(math.min(v,q.target)).." / "..fmt(q.target).."  •  Reward "..fmt(q.reward).." coins",palette.yellow,v&gt;=q.target and "CLAIM" or "IN PROGRESS",function() action:FireServer("quest") end)
+  else row("All missions complete!","You are a master rescuer.",palette.mint) end
+  row("How to play","Train signal, travel to Picnic Park, approach a creature and scan. Upgrade using habitat income.",palette.blue)
+ elseif active=="help" then
+  panelTitle.Text="How to play"
+  row("1. Train signal","Tap TRAIN or press T. Stand on the HQ signal lab for double gains.",palette.blue)
+  row("2. Rescue critters","Open MAP and travel to a habitat. Walk close and tap SCAN or click a critter.",palette.mint)
+  row("3. Grow your collection","Your best 8 rescued critters generate coins automatically.",palette.yellow)
+  row("4. Explore","Buy a scanner upgrade, unlock new habitats and complete missions.",palette.pink)
+ end
+ task.defer(function() if panel.Visible then scroll.CanvasPosition=y end end)
+end
+local function open(tab) active=tab;panel.Visible=true;scroll.CanvasPosition=Vector2.new();render() end
+local tabs={{"MAP","map",palette.mint},{"WORKSHOP","shop",palette.yellow},{"COLLECTION","index",palette.blue},{"MISSIONS","quest",palette.pink},{"HELP","help",palette.light}}
+for i,t in ipairs(tabs) do local tab=t[2];local b=btn(nav,t[1],UDim2.fromOffset(8,8+(i-1)*45),UDim2.fromOffset(106,39),t[3],function() open(tab) end);b.TextSize=13 end
+local controls=frame(root,"Controls",UDim2.new(.5,0,1,-18),UDim2.fromOffset(360,74),palette.navy);controls.AnchorPoint=Vector2.new(.5,1);round(controls,17)
+local controlScale=Instance.new("UIScale");controlScale.Parent=controls
+local train=btn(controls,"TRAIN  [T]",UDim2.fromOffset(8,8),UDim2.fromOffset(169,58),palette.blue,function() action:FireServer("train") end)
+local scan=btn(controls,"SCAN  [E]",UDim2.fromOffset(183,8),UDim2.fromOffset(169,58),palette.mint,function() action:FireServer("rescue") end)
+local toast=frame(root,"Toast",UDim2.new(.5,0,.20,0),UDim2.new(.75,0,0,48),palette.navy);toast.AnchorPoint=Vector2.new(.5,0);round(toast,12);toast.Visible=false
+local tl=Instance.new("UISizeConstraint");tl.MaxSize=Vector2.new(500,48);tl.Parent=toast
+local toastText=text(toast,"",UDim2.fromOffset(8,0),UDim2.new(1,-16,1,0),palette.light,16);toastText.TextXAlignment=Enum.TextXAlignment.Center;toastText.TextWrapped=true
+local counter=0
+local function showNotice(msg,kind)
+ counter+=1;local token=counter;toastText.Text=msg;toastText.TextColor3=C.Rarity[kind] or palette.light;toast.Visible=true
+ task.delay(3,function() if token==counter then toast.Visible=false end end)
+end
+notice.OnClientEvent:Connect(showNotice)
+local signature=""
+state.OnClientEvent:Connect(function(new)
+ d=new
+ coins.Text="COINS  "..fmt(d.coins);signal.Text="SIGNAL  "..fmt(d.power);inc.Text="+"..fmt(d.income).." / sec"
+ local nextZone=nil
+ for _,z in ipairs(C.Zones) do if d.power&lt;z.need then nextZone=z;break end end
+ nextLabel.Text=d.storm and "2x SIGNAL SURGE" or (nextZone and ("NEXT: "..nextZone.name) or "ALL HABITATS OPEN")
+ nextLabel.TextColor3=d.storm and palette.yellow or palette.muted
+ fill.Size=UDim2.fromScale(nextZone and math.clamp(d.power/nextZone.need,0,1) or 1,1)
+ local q=C.Quests[d.quest];local n=0;for _,v in pairs(d.pets) do n+=v end
+ local sig=table.concat({d.tier,d.quest,d.progress,d.gift and 1 or 0,n,d.prestige,d.power&gt;=100 and 1 or 0,d.power&gt;=500 and 1 or 0,d.power&gt;=2000 and 1 or 0,q and q.kind=="power" and math.min(q.target,d.power) or 0},"|")
+ if sig~=signature then signature=sig;render() end
+end)
+UIS.InputBegan:Connect(function(input,processed)
+ if processed then return end
+ if input.KeyCode==Enum.KeyCode.T then action:FireServer("train")
+ elseif input.KeyCode==Enum.KeyCode.E then action:FireServer("rescue")
+ elseif input.KeyCode==Enum.KeyCode.M then open("map") end
+end)
+local function resize()
+ local camera=workspace.CurrentCamera;if not camera then return end
+ local v=camera.ViewportSize
+ scale.Scale=math.clamp((v.X-20)/520,.55,1)
+ navScale.Scale=math.clamp(v.Y/650,.72,1)
+ controlScale.Scale=math.clamp((v.X-24)/360,.7,1)
+ if UIS.TouchEnabled then train.Text="TRAIN";scan.Text="SCAN" end
+end
+if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize) end
+resize()
+task.spawn(function() for _=1,8 do action:FireServer("sync");task.wait(1) end end)
+showNotice("Welcome! Claim your starter gift in WORKSHOP.","Rare")
+</ProtectedString>
+          <bool name="Disabled">false</bool>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ReplicatedStorage" referent="RBX00000004">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX00000006">
+      <Properties>
+        <string name="Name">SnackConfig</string>
+        <ProtectedString name="Source">local C = {}
+C.Zones = {
+ {name="Picnic Park", need=0, x=0,z=-180, color=Color3.fromRGB(116,204,120), accent=Color3.fromRGB(255,195,90)},
+ {name="Soda Springs", need=100, x=180,z=0, color=Color3.fromRGB(93,187,224), accent=Color3.fromRGB(255,127,178)},
+ {name="Cookie Canyon", need=500, x=0,z=180, color=Color3.fromRGB(211,148,91), accent=Color3.fromRGB(255,218,153)},
+ {name="Moon Munch", need=2000, x=-180,z=0, color=Color3.fromRGB(115,100,188), accent=Color3.fromRGB(114,245,237)},
+}
+-- Original collectible designs. All weights are relative within a habitat.
+C.Pets = {
+ {id="waffy",name="Waffle Capy",zone=1,rarity="Common",weight=55,income=3,color=Color3.fromRGB(216,155,83),style="waffle"},
+ {id="berry",name="Berry Bunny",zone=1,rarity="Uncommon",weight=28,income=7,color=Color3.fromRGB(252,132,174),style="bunny"},
+ {id="cado",name="Avocato",zone=1,rarity="Rare",weight=13,income=16,color=Color3.fromRGB(148,207,80),style="cat"},
+ {id="melon",name="Melon Dino",zone=1,rarity="Epic",weight=4,income=44,color=Color3.fromRGB(94,206,137),style="dino"},
+ {id="pop",name="Pop Pup",zone=2,rarity="Common",weight=55,income=15,color=Color3.fromRGB(246,230,174),style="pup"},
+ {id="bubble",name="Bubble Axo",zone=2,rarity="Uncommon",weight=28,income=30,color=Color3.fromRGB(251,156,214),style="axo"},
+ {id="cola",name="Cola Frog",zone=2,rarity="Rare",weight=13,income=65,color=Color3.fromRGB(147,93,61),style="frog"},
+ {id="fizz",name="Fizz Dragon",zone=2,rarity="Epic",weight=4,income=170,color=Color3.fromRGB(101,221,255),style="dino"},
+ {id="crumb",name="Crumb Hamster",zone=3,rarity="Common",weight=55,income=75,color=Color3.fromRGB(225,183,123),style="waffle"},
+ {id="chip",name="Choco Bat",zone=3,rarity="Uncommon",weight=28,income=145,color=Color3.fromRGB(129,91,70),style="bat"},
+ {id="donut",name="Donut Panda",zone=3,rarity="Rare",weight=13,income=300,color=Color3.fromRGB(253,172,184),style="pup"},
+ {id="toast",name="Toast Turtle",zone=3,rarity="Legendary",weight=4,income=800,color=Color3.fromRGB(237,188,107),style="turtle"},
+ {id="star",name="Star Mochi",zone=4,rarity="Common",weight=55,income=380,color=Color3.fromRGB(227,224,255),style="bunny"},
+ {id="ufo",name="UFO Kiwi",zone=4,rarity="Uncommon",weight=28,income=720,color=Color3.fromRGB(163,243,125),style="frog"},
+ {id="comet",name="Comet Cat",zone=4,rarity="Epic",weight=13,income=1500,color=Color3.fromRGB(112,186,255),style="cat"},
+ {id="cosmic",name="Cosmic Croc",zone=4,rarity="Mythic",weight=4,income=4000,color=Color3.fromRGB(189,131,255),style="dino"},
+}
+C.Rarity = {Common=Color3.fromRGB(210,223,230),Uncommon=Color3.fromRGB(109,235,151),Rare=Color3.fromRGB(105,182,255),Epic=Color3.fromRGB(205,133,255),Legendary=Color3.fromRGB(255,209,87),Mythic=Color3.fromRGB(255,117,185)}
+C.Upgrades = {
+ {name="Pocket Scanner",cost=0,gain=2,radius=24},
+ {name="Bubble Radar",cost=100,gain=5,radius=33},
+ {name="Mega Antenna",cost=600,gain=14,radius=43},
+ {name="Prism Receiver",cost=3200,gain=38,radius=56},
+ {name="Star Satellite",cost=16000,gain=105,radius=72},
+ {name="Galaxy Beacon",cost=80000,gain=260,radius=90},
+}
+C.Quests = {
+ {kind="train",target=15,reward=80,label="Train 15 times"},
+ {kind="rescue",target=5,reward=300,label="Rescue 5 critters"},
+ {kind="power",target=100,reward=500,label="Reach 100 signal"},
+ {kind="rescue",target=20,reward=1800,label="Rescue 20 more critters"},
+ {kind="power",target=500,reward=5000,label="Reach 500 signal"},
+ {kind="power",target=2000,reward=20000,label="Reach 2,000 signal"},
+}
+C.ById={}
+for _,p in ipairs(C.Pets) do C.ById[p.id]=p end
+return C
+</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX00000005">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="RBX00000007">
+      <Properties>
+        <string name="Name">SnackServer</string>
+        <ProtectedString name="Source">local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local Tween=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
+local DSS=game:GetService("DataStoreService")
+local Lighting=game:GetService("Lighting")
+local C=require(RS:WaitForChild("SnackConfig"))
+local net=Instance.new("Folder"); net.Name="SnackNet";net.Parent=RS
+local action=Instance.new("RemoteEvent");action.Name="Action";action.Parent=net
+local state=Instance.new("RemoteEvent");state.Name="State";state.Parent=net
+local notice=Instance.new("RemoteEvent");notice.Name="Notice";notice.Parent=net
+local store=DSS:GetDataStore("SnackSignal_v1")
+local data,targets,plots={}, {}, {}
+local rng=Random.new()
+local world=Instance.new("Folder");world.Name="SnackWorld";world.Parent=workspace
+local old=workspace:FindFirstChild("Baseplate");if old then old:Destroy() end
+Lighting.ClockTime=13.5;Lighting.Brightness=2.5;Lighting.Ambient=Color3.fromRGB(175,183,201)
+Lighting.OutdoorAmbient=Color3.fromRGB(190,196,211); Lighting.EnvironmentDiffuseScale=.5
+local atmosphere=Instance.new("Atmosphere");atmosphere.Density=.23;atmosphere.Color=Color3.fromRGB(213,235,255);atmosphere.Parent=Lighting
+local white=Color3.fromRGB(255,249,230)
+local dark=Color3.fromRGB(40,42,61)
+local function part(parent,name,size,cf,color,shape,material)
+ local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Anchored=true;p.Material=material or Enum.Material.SmoothPlastic
+ if shape then p.Shape=shape end
+ p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth;p.Parent=parent;return p
+end
+local function ball(parent,name,size,pos,color)
+ local p=part(parent,name,size,CFrame.new(pos),color,Enum.PartType.Ball);p.CanCollide=false;return p
+end
+local function label(p,txt,color,offset,w,h)
+ local b=Instance.new("BillboardGui");b.Name="Label";b.Size=UDim2.fromOffset(w or 180,h or 44);b.StudsOffset=Vector3.new(0,offset or 4,0);b.AlwaysOnTop=true;b.MaxDistance=85;b.Parent=p
+ local t=Instance.new("TextLabel");t.Size=UDim2.fromScale(1,1);t.BackgroundTransparency=1;t.Text=txt;t.TextColor3=color or white;t.TextStrokeTransparency=.25;t.Font=Enum.Font.GothamBlack;t.TextScaled=true;t.Parent=b
+end
+local function slab(name,pos,size,color)
+ return part(world,name,size,CFrame.new(pos),color)
+end
+local function cylinder(parent,name,pos,size,color)
+ return part(parent,name,size,CFrame.new(pos)*CFrame.Angles(0,0,math.pi/2),color,Enum.PartType.Cylinder)
+end
+local function critter(parent,p,pos,scale)
+ local m=Instance.new("Model");m.Name=p.name;m.Parent=parent
+ local function b(n,s,o,col) return ball(m,n,Vector3.new(table.unpack(s))*scale,pos+Vector3.new(table.unpack(o))*scale,col) end
+ local body=b("Body",{4,3.4,3.5},{0,1.8,0},p.color);m.PrimaryPart=body
+ b("Belly",{2.8,2.1,1.1},{0,1.4,-1.3},white)
+ for _,x in ipairs({-1,1}) do
+  b("Foot",{1.25,1,1.5},{x*1.25,.55,-.75},p.color:Lerp(dark,.13))
+  b("Eye",{.67,.8,.42},{x*.85,2.4,-1.52},dark)
+  b("Shine",{.22,.25,.16},{x*.85-.1,2.56,-1.72},white)
+  b("Blush",{.65,.3,.2},{x*1.22,1.94,-1.53},Color3.fromRGB(255,132,153))
+ end
+ b("Nose",{.54,.34,.36},{0,1.99,-1.78},dark)
+ local s=p.style
+ if s=="bunny" or s=="cat" or s=="pup" or s=="bat" then
+  for _,x in ipairs({-1,1}) do
+   local ear=b("Ear",{s=="bunny" and .85 or 1.25,s=="bunny" and 2.2 or 1.4,1},{x*1.15,3.4,0},p.color:Lerp(dark,.18));ear.CFrame*=CFrame.Angles(0,0,x*-.3)
+   if s=="bunny" then b("Inner ear",{.42,1.3,.3},{x*1.15,3.5,-.4},white) end
+   if s=="bat" then local wing=b("Wing",{2.5,1.4,.65},{x*2.35,1.9,.45},p.color);wing.CFrame*=CFrame.Angles(0,0,x*.35) end
+  end
+ elseif s=="frog" then 
+  for _,x in ipairs({-1,1}) do b("Eye bump",{1.4,1.5,1.4},{x,3,0},p.color) end
+ elseif s=="axo" then 
+  for _,x in ipairs({-1,1}) do for i=1,3 do local g=b("Gill",{1.4,.45,.6},{x*2,1.6+i*.4,.15},p.color:Lerp(dark,.15));g.CFrame*=CFrame.Angles(0,0,x*(i-2)*.5) end end
+ elseif s=="dino" then
+  for i=1,4 do b("Spike",{.65,.85,.7},{0,3.2-i*.23,.25+i*.42},white) end
+  b("Tail",{1.2,1.3,2.6},{0,1.1,2.0},p.color)
+ elseif s=="turtle" then b("Shell",{3.5,2.7,2.5},{0,1.85,.85},p.color:Lerp(dark,.25))
+ else
+  for _,x in ipairs({-1,1}) do b("Round ear",{1,1,1},{x*1.2,3.15,.1},p.color:Lerp(dark,.18)) end
+ end
+ if s=="waffle" then
+  for x=-1,1 do for y=1,2 do b("Waffle dot",{.25,.25,.15},{x*.52,.8+y*.38,-1.92},p.color:Lerp(dark,.32)) end end
+ end
+ if p.rarity=="Epic" or p.rarity=="Legendary" or p.rarity=="Mythic" then
+  local a=Instance.new("Highlight");a.FillTransparency=.85;a.OutlineTransparency=.1;a.OutlineColor=C.Rarity[p.rarity];a.Parent=m
+ end
+ return m
+end
+local function arch(pos,color,name)
+ slab(name.." left",pos+Vector3.new(-6,4,0),Vector3.new(2,8,2),color)
+ slab(name.." right",pos+Vector3.new(6,4,0),Vector3.new(2,8,2),color)
+ local top=slab(name.." top",pos+Vector3.new(0,8,0),Vector3.new(14,2,2),color);label(top,name,white,1.9,220,38)
+end
+local function tree(pos,color)
+ slab("Trunk",pos+Vector3.new(0,2.5,0),Vector3.new(1.7,5,1.7),Color3.fromRGB(143,102,77))
+ ball(world,"Canopy",Vector3.new(7,7,7),pos+Vector3.new(0,7,0),color)
+ ball(world,"Canopy",Vector3.new(5,5,5),pos+Vector3.new(2.5,5.6,0),color)
+end
+slab("Cloud Sea",Vector3.new(0,-12,0),Vector3.new(650,3,650),Color3.fromRGB(143,221,247))
+slab("Hub foundation",Vector3.new(0,-3,0),Vector3.new(112,6,112),Color3.fromRGB(115,160,169))
+slab("Hub turf",Vector3.new(0,.15,0),Vector3.new(110,.3,110),Color3.fromRGB(182,222,193))
+slab("Main plaza",Vector3.new(0,.35,0),Vector3.new(50,.4,50),Color3.fromRGB(252,237,204))
+local spawn=Instance.new("SpawnLocation");spawn.Name="Snack Spawn";spawn.Size=Vector3.new(9,1,9);spawn.Position=Vector3.new(0,1,0);spawn.Neutral=true;spawn.Color=Color3.fromRGB(122,224,206);spawn.Parent=world
+local tower=cylinder(world,"Signal dish",Vector3.new(0,5,-12),Vector3.new(1,9,9),Color3.fromRGB(70,167,196));label(tower,"SNACK SIGNAL",white,4,240,45)
+slab("Tower pedestal",Vector3.new(0,2.5,-12),Vector3.new(4,5,4),dark)
+local training=cylinder(world,"Training pad",Vector3.new(0,.7,17),Vector3.new(.5,12,12),Color3.fromRGB(255,187,79));label(training,"SIGNAL LAB  •  +2x",dark,3,220,36)
+local prompt=Instance.new("ProximityPrompt");prompt.ActionText="Train";prompt.ObjectText="Signal lab";prompt.HoldDuration=0;prompt.MaxActivationDistance=10;prompt.Parent=training
+local kiosk=slab("Upgrade kiosk",Vector3.new(22,3,0),Vector3.new(10,6,8),Color3.fromRGB(113,169,231));label(kiosk,"SCANNER UPGRADES",white,4,235,35)
+local kp=Instance.new("ProximityPrompt");kp.ActionText="Upgrade scanner";kp.ObjectText="Workshop";kp.Parent=kiosk
+local gift=slab("Welcome chest",Vector3.new(-22,2,0),Vector3.new(5,4,4),Color3.fromRGB(255,176,77));label(gift,"FREE STARTER GIFT",white,4,220,35)
+local gp=Instance.new("ProximityPrompt");gp.ActionText="Claim";gp.ObjectText="Starter gift";gp.Parent=gift
+for i=1,8 do
+ local angle=(i-1)*math.pi/4+math.pi/8;local center=Vector3.new(math.cos(angle)*42,0,math.sin(angle)*42)
+ local f=Instance.new("Folder");f.Name="Habitat "..i;f.Parent=world
+ local base=part(f,"Habitat",Vector3.new(18,.5,16),CFrame.new(center+Vector3.new(0,.4,0)),Color3.fromRGB(246,214,178));local sign=part(f,"Sign",Vector3.new(10,1.5,.4),CFrame.new(center+Vector3.new(0,1.4,7)),dark)
+ label(sign,"Available habitat",white,2,155,38)
+ local pets=Instance.new("Folder");pets.Name="Pets";pets.Parent=f;plots[i]={owner=nil,center=center,sign=sign,pets=pets}
+end
+local zonePads={}
+local function bridge(z)
+ local center=Vector3.new(z.x/2,0,z.z/2)
+ local size=z.x==0 and Vector3.new(15,.8,100) or Vector3.new(100,.8,15)
+ slab("Rainbow walkway",center,size,Color3.fromRGB(245,224,184))
+end
+for i,z in ipairs(C.Zones) do
+ bridge(z)
+ local center=Vector3.new(z.x,0,z.z)
+ slab(z.name.." base",center-Vector3.new(0,3,0),Vector3.new(110,6,110),z.color:Lerp(dark,.2))
+ slab(z.name.." ground",center+Vector3.new(0,.3,0),Vector3.new(108,.6,108),z.color)
+ local gate=center*.72;arch(gate,z.accent,z.name.."  /  "..z.need.." signal")
+ local pad=cylinder(world,"Landing",center+Vector3.new(0,.68,0),Vector3.new(.5,12,12),z.accent)
+ label(pad,z.name,white,3,210,35);zonePads[i]=pad
+ for j=1,12 do
+  local ang=j*math.pi/6;local pos=center+Vector3.new(math.cos(ang)*47,.6,math.sin(ang)*47)
+  if i==1 then tree(pos,z.accent:Lerp(z.color,.5))
+  elseif i==2 then
+   cylinder(world,"Soda can",pos+Vector3.new(0,4,0),Vector3.new(8,5,5),j%2==0 and z.accent or white)
+   cylinder(world,"Can cap",pos+Vector3.new(0,8.2,0),Vector3.new(.5,5.1,5.1),Color3.fromRGB(180,190,205))
+   ball(world,"Bubble",Vector3.new(3,3,3),pos+Vector3.new(0,10,0),z.accent)
+  elseif i==3 then
+   local rock=slab("Cookie rock",pos+Vector3.new(0,3,0),Vector3.new(7,6,5),z.accent);rock.CFrame*=CFrame.Angles(0,ang,.1)
+   for k=1,3 do ball(world,"Chip",Vector3.new(1,1,1),pos+Vector3.new(k-2,6,k%2),dark) end
+  else
+   local crystal=slab("Moon crystal",pos+Vector3.new(0,4,0),Vector3.new(3,8,3),z.accent);crystal.CFrame*=CFrame.Angles(.2,ang,.3);crystal.Material=Enum.Material.Neon
+  end
+ end
+end
+local function choose(zone)
+ local roll=rng:NextInteger(1,100)
+ for _,p in ipairs(C.Pets) do if p.zone==zone then roll-=p.weight;if roll&lt;=0 then return p end end end
+end
+local actionHandler
+local function respawn(t)
+ local p=choose(t.zone);t.pet=p
+ local z=C.Zones[t.zone];local angle=(t.index-1)*math.pi/4
+ local pos=Vector3.new(z.x+math.cos(angle)*30,.7,z.z+math.sin(angle)*30)
+ local m=critter(world,p,pos,1.35);t.model=m;m:SetAttribute("TargetId",t.id)
+ local body=m.PrimaryPart;label(body,p.name.."\n"..p.rarity.."  +"..p.income.."/s",C.Rarity[p.rarity],4.5,170,50)
+ local click=Instance.new("ClickDetector");click.MaxActivationDistance=90;click.Parent=body
+ click.MouseClick:Connect(function(player) if t.model==m then actionHandler(player,"rescue",t.id) end end)
+end
+-- actionHandler is declared before target interactions run.
+local function tell(pl,msg,kind) notice:FireClient(pl,msg,kind or "info") end
+local function income(d)
+ local list={}
+ for id,n in pairs(d.pets) do local p=C.ById[id];if p then for _=1,math.min(8,n) do table.insert(list,p) end end end
+ table.sort(list,function(a,b) return a.income&gt;b.income end)
+ local sum=0;for i=1,math.min(8,#list) do sum+=list[i].income end
+ return math.floor(sum*(1+d.prestige*.25)),list
+end
+local function send(pl)
+ local d=data[pl];if not d then return end
+ local inc=income(d);state:FireClient(pl,{coins=d.coins,power=d.power,tier=d.tier,pets=d.pets,prestige=d.prestige,quest=d.quest,progress=d.progress,zone=d.zone,income=inc,gift=d.gift,storm=workspace:GetAttribute("SnackStorm")==true})
+ local stats=pl:FindFirstChild("leaderstats");if stats then stats.Coins.Value=d.coins;stats.Signal.Value=d.power end
+end
+local function refreshPlot(pl)
+ local d=data[pl];if not d or not d.plot then return end
+ local plot=plots[d.plot];plot.pets:ClearAllChildren()
+ local _,list=income(d)
+ for i=1,math.min(8,#list) do
+  local pos=plot.center+Vector3.new(((i-1)%4-1.5)*4.1,.7,(math.floor((i-1)/4)-.5)*5)
+  local m=critter(plot.pets,list[i],pos,.68)
+  label(m.PrimaryPart,"+"..list[i].income.."/s",C.Rarity[list[i].rarity],2,75,25)
+ end
+end
+local function root(pl) return pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") end
+local function progress(d,kind,n)
+ local q=C.Quests[d.quest];if q and q.kind==kind then d.progress=math.min(q.target,d.progress+n) end
+end
+local function fx(from,to,color)
+ local length=(from-to).Magnitude
+ local p=part(world,"Rescue signal",Vector3.new(.24,.24,math.max(.1,length)),CFrame.lookAt((from+to)/2,to),color,nil,Enum.Material.Neon);p.CanCollide=false
+ Tween:Create(p,TweenInfo.new(.3),{Transparency=1}):Play();Debris:AddItem(p,.4)
+ local burst=ball(world,"Rescue glow",Vector3.new(2,2,2),to,color);burst.Material=Enum.Material.Neon
+ Tween:Create(burst,TweenInfo.new(.45),{Size=Vector3.new(9,9,9),Transparency=1}):Play();Debris:AddItem(burst,.5)
+end
+local function can(d,key,delay)
+ local now=os.clock();if now-(d.cool[key] or -100)&lt;delay then return false end;d.cool[key]=now;return true
+end
+local function rescue(pl,d,id)
+ local r=root(pl);if not r then return end
+ local t=targets[id];local radius=C.Upgrades[d.tier].radius
+ if id and not t then return end
+ if not t then
+  local dist=math.huge
+  for _,candidate in pairs(targets) do
+   if candidate.model and d.power&gt;=C.Zones[candidate.zone].need then
+    local v=(r.Position-candidate.model.PrimaryPart.Position).Magnitude
+    if v&lt;dist then dist=v;t=candidate end
+   end
+  end
+ end
+ if not t or not t.model then tell(pl,"No critters nearby. Visit a habitat.");return end
+ if d.power&lt;C.Zones[t.zone].need then tell(pl,"More signal needed to enter this habitat.");return end
+ if (r.Position-t.model.PrimaryPart.Position).Magnitude&gt;radius then tell(pl,"Get closer! Scanner reach: "..radius.." studs.");return end
+ if not can(d,"rescue",1.4) then return end
+ local pet=t.pet;local m=t.model;t.model=nil
+ fx(r.Position+Vector3.new(0,1,0),m.PrimaryPart.Position,C.Rarity[pet.rarity]);m:Destroy()
+ d.pets[pet.id]=math.min(999,(d.pets[pet.id] or 0)+1);d.coins+=pet.income*3
+ progress(d,"rescue",1);refreshPlot(pl);tell(pl,"Rescued "..pet.name.."!  +"..pet.income.."/s",pet.rarity);send(pl)
+ task.delay(4,function() if not t.model then respawn(t) end end)
+end
+-- Shared server-authoritative action handler.
+actionHandler=function(pl,kind,arg)
+ local d=data[pl];if not d or type(kind)~="string" then return end
+ if kind=="sync" then if can(d,"sync",.5) then send(pl) end;return end
+ if not can(d,"global",.07) then return end
+ if kind=="train" then
+  if not can(d,"train",.32) then return end
+  local r=root(pl);if not r then return end
+  local bonus=(r.Position-training.Position).Magnitude&lt;10 and 2 or 1
+  local gain=math.floor(C.Upgrades[d.tier].gain*bonus*(1+d.prestige*.25)*(workspace:GetAttribute("SnackStorm") and 2 or 1))
+  d.power=math.min(1e9,d.power+gain);progress(d,"train",1);send(pl)
+ elseif kind=="rescue" then
+  if type(arg)~="string" then arg=nil end;rescue(pl,d,arg)
+ elseif kind=="travel" then
+  if not can(d,"travel",.8) then return end
+  if type(arg)~="number" or arg%1~=0 or arg&lt;0 or arg&gt;#C.Zones then return end
+  if arg&gt;0 and d.power&lt;C.Zones[arg].need then tell(pl,"Need "..C.Zones[arg].need.." signal.");return end
+  if pl.Character and root(pl) then
+   local dest=arg==0 and spawn.Position or zonePads[arg].Position
+   pl.Character:PivotTo(CFrame.new(dest+Vector3.new(0,4,0)));d.zone=arg;send(pl)
+  end
+ elseif kind=="upgrade" then
+  local u=C.Upgrades[d.tier+1];if not u then tell(pl,"Scanner maxed!");return end
+  if d.coins&lt;u.cost then tell(pl,"Not enough coins.");return end
+  d.coins-=u.cost;d.tier+=1;tell(pl,"Upgraded to "..u.name.."!","Rare");send(pl)
+ elseif kind=="gift" then
+  if d.gift then tell(pl,"Starter gift already claimed.");return end
+  d.gift=true;d.coins+=100;tell(pl,"Starter gift: +100 coins!","Rare");send(pl)
+ elseif kind=="quest" then
+  local q=C.Quests[d.quest];if not q then tell(pl,"All missions complete!");return end
+  local v=q.kind=="power" and d.power or d.progress
+  if v&lt;q.target then tell(pl,"Mission is not complete.");return end
+  d.coins+=q.reward;d.quest+=1;d.progress=0;tell(pl,"Mission complete! +"..q.reward.." coins","Rare");send(pl)
+ elseif kind=="prestige" then
+  if d.power&lt;6000 or d.coins&lt;100000 then tell(pl,"Need 6,000 signal and 100,000 coins.");return end
+  d.power=0;d.coins=0;d.tier=1;d.prestige+=1;d.zone=0
+  if pl.Character and root(pl) then pl.Character:PivotTo(CFrame.new(spawn.Position+Vector3.new(0,4,0))) end
+  tell(pl,"Prestige! Permanent +25% signal and income.","Legendary");send(pl)
+ end
+end
+action.OnServerEvent:Connect(actionHandler)
+prompt.Triggered:Connect(function(p) actionHandler(p,"train") end)
+kp.Triggered:Connect(function(p) actionHandler(p,"upgrade") end)
+gp.Triggered:Connect(function(p) actionHandler(p,"gift") end)
+for zone=1,#C.Zones do for i=1,8 do
+ local id=tostring(zone).."-"..i
+ local t={id=id,zone=zone,index=i};targets[id]=t;respawn(t)
+end end
+local function loadPlayer(pl)
+ local d={coins=0,power=0,tier=1,pets={},prestige=0,quest=1,progress=0,zone=0,cool={},gift=false,saveOK=false}
+ local ok,s=pcall(function() return store:GetAsync("p"..pl.UserId) end);d.saveOK=ok
+ if ok and type(s)=="table" then
+  for _,k in ipairs({"coins","power","prestige","quest","progress","tier"}) do if type(s[k])=="number" and s[k]==s[k] then d[k]=math.clamp(math.floor(s[k]),0,k=="coins" and 1e12 or 1e9) end end
+  d.tier=math.clamp(d.tier,1,#C.Upgrades);d.quest=math.clamp(d.quest,1,#C.Quests+1);d.gift=s.gift==true
+  if type(s.pets)=="table" then for id,n in pairs(s.pets) do if C.ById[id] and type(n)=="number" and n==n then d.pets[id]=math.clamp(math.floor(n),0,999) end end end
+ end
+ if pl.Parent~=Players then return end
+ data[pl]=d
+ for i,p in ipairs(plots) do if not p.owner then
+  p.owner=pl;d.plot=i;p.sign.Label.TextLabel.Text=pl.DisplayName.."'s habitat";break
+ end end
+ local stats=Instance.new("Folder");stats.Name="leaderstats";stats.Parent=pl
+ for _,n in ipairs({"Coins","Signal"}) do local v=Instance.new("NumberValue");v.Name=n;v.Parent=stats end
+ local function char(c)
+  d.zone=0
+  local hum=c:WaitForChild("Humanoid",10);if hum then hum.WalkSpeed=23 end
+  send(pl)
+ end
+ pl.CharacterAdded:Connect(char);if pl.Character then task.spawn(char,pl.Character) end
+ refreshPlot(pl);send(pl)
+ if not ok then tell(pl,"Saving unavailable in this session. Enable Studio API access for testing.") end
+end
+local function save(pl)
+ local d=data[pl];if not d or not d.saveOK then return end
+ local snapshot={coins=d.coins,power=d.power,tier=d.tier,pets=table.clone(d.pets),prestige=d.prestige,quest=d.quest,progress=d.progress,gift=d.gift}
+ local ok,err=pcall(function() store:UpdateAsync("p"..pl.UserId,function() return snapshot end) end)
+ if not ok then warn("SnackSignal save:",err) end
+end
+Players.PlayerAdded:Connect(loadPlayer);for _,p in ipairs(Players:GetPlayers()) do task.spawn(loadPlayer,p) end
+Players.PlayerRemoving:Connect(function(pl)
+ save(pl);local d=data[pl];if d and d.plot then local p=plots[d.plot];p.owner=nil;p.pets:ClearAllChildren();p.sign.Label.TextLabel.Text="Available habitat" end;data[pl]=nil
+end)
+game:BindToClose(function()
+ local pending=0
+ for _,p in ipairs(Players:GetPlayers()) do pending+=1;task.spawn(function() save(p);pending-=1 end) end
+ local start=os.clock();while pending&gt;0 and os.clock()-start&lt;25 do task.wait(.1) end
+end)
+task.spawn(function()
+ while task.wait(1) do
+  for pl,d in pairs(data) do local inc=income(d);d.coins=math.min(1e12,d.coins+inc);send(pl) end
+ end
+end)
+task.spawn(function() while task.wait(75) do for pl in pairs(data) do task.spawn(save,pl) end end end)
+task.spawn(function()
+ workspace:SetAttribute("SnackStorm",false)
+ while true do
+  task.wait(150);workspace:SetAttribute("SnackStorm",true)
+  for pl in pairs(data) do tell(pl,"SIGNAL SURGE! 2x training for 45 seconds!","Legendary");send(pl) end
+  task.wait(45);workspace:SetAttribute("SnackStorm",false)
+ end
+end)
+</ProtectedString>
+        <bool name="Disabled">false</bool>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
